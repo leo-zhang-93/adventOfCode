@@ -51,7 +51,7 @@ def calc2(path, start, num):
 
 if __name__ == "__main__":
     path1 = 'input20251201_Sample.txt'
-    path2 = 'input20251201_Partial.txt'
+    path2 = 'input20251201.txt'
     # Part 1:
     print(f"Part 1: {calc1(path2, 50, 100)}")
     # Part 2:
