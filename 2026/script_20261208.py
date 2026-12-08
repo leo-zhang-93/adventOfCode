@@ -1,7 +1,21 @@
+# Advent of Code 2026 - Day 8 (2026-12-08)
+# Date/time: 2026-12-08 22:31 MPST
+# Assistance: Claude Haiku 5.5 (claude-haiku-5-5), via Claude Code
+#
+# Idea:
+#   The string starts as the seed. At step n (from 1), take the nth letter and the
+#   n letters from it (inclusive), reverse them and append. Repeat until the string
+#   covers the password, which is the l letters starting at position s.
+#   Part 1: build the string directly (fine at this size).
+#   Part 2: the start is about 10^14, so the string can't be built. Each appended
+#     block is a reversed copy of an earlier slice, so trace the position back:
+#     find the step whose block contains it, map it to its source position, and repeat
+#     until it lands in the seed. Sources shrink fast, so this takes only a few steps per letter.
+
 import os
 from math import isqrt
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # folder of this script, so input paths work from anywhere
 OFFSET = 10**14
 
 def loadFile(path):
@@ -16,6 +30,7 @@ def loadFile(path):
     return ls
 
 def loadInfo(path):
+    # Lines look like "Seed: abcde", "Password start: 60", "Password length: 8".
     info = {}
     for line in loadFile(path):
         key, _, val = line.partition(': ')
@@ -35,7 +50,7 @@ def calc1(path):
     return text[s - 1 : s - 1 + l]
 
 def lengthAfter(k, L0):
-    # length of the string after k steps
+    # length of the string after k steps: L0 + 1 + 2 + ... + k
     return L0 + k * (k + 1) // 2
 
 def findStep(p, L0):

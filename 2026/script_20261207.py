@@ -1,8 +1,25 @@
+# Advent of Code 2026 - Day 7 (2026-12-07)
+# Date/time: 2026-12-08 22:31 MPST
+# Assistance: Claude Haiku 5.5 (claude-haiku-5-5), via Claude Code
+#
+# Idea:
+#   Each line is one of three rule types:
+#     X is at x,y            -> absolute coordinates for X
+#     Y is dx,dy from X      -> Y = X + (dx, dy)
+#     Z is between X and Y   -> Z = (X + Y) / 2, i.e. 2Z = X + Y
+#   Part 1 (SHOVEL): propagate values over the rules until nothing changes.
+#     Each rule can fill in a missing node from its other nodes, in either direction.
+#     This is fast, but only reaches nodes that a single rule can determine.
+#   Part 2 (X): if propagation misses X, build the linear system over the
+#     unresolved nodes (known values move to the right-hand side) and solve it
+#     exactly with Gauss-Jordan elimination on Fractions. X is accepted only if
+#     its row reduces to X alone, i.e. X is uniquely determined.
+
 import os
 import re
 from fractions import Fraction
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # folder of this script, so input paths work from anywhere
 
 RE_AT = re.compile(r'^(\w+) is at (-?\d+),(-?\d+)$')
 RE_OFF = re.compile(r'^(\w+) is ([+-]\d+),([+-]\d+) from (\w+)$')
@@ -20,6 +37,7 @@ def loadFile(path):
     return ls
 
 def parseRules(path):
+    # Split the rules by type. Each relative rule is (name, (dx, dy), reference).
     absolute, relative, between = {}, [], []
     for line in loadFile(path):
         if not line:
@@ -40,6 +58,7 @@ def parseRules(path):
     return absolute, relative, between
 
 def solve(path):
+    # Propagation: start from the absolute rules and keep applying rules until a full pass changes nothing.
     coords, relative, between = parseRules(path)
     changed = True
     while changed:
@@ -53,6 +72,7 @@ def solve(path):
                 coords[b] = (coords[a][0] - dx, coords[a][1] - dy)
                 changed = True
         # C = midpoint of A and B, i.e. 2C = A + B (works for any one unknown)
+        # Midpoints are exact in the puzzle input, so // gives the true value.
         for c, a, b in between:
             if c not in coords and a in coords and b in coords:
                 coords[c] = ((coords[a][0] + coords[b][0]) // 2,
@@ -102,10 +122,12 @@ def linearSystem(path, coords):
 
 def gaussJordan(eqs):
     # Sparse reduced row echelon form; returns pivot rows keyed by variable.
+    # A pivot row with a single entry means that variable is uniquely determined.
     piv = {}
     for coef, rx, ry in eqs:
         row = {k: Fraction(v) for k, v in coef.items() if v}
         rhs = [Fraction(rx), Fraction(ry)]
+        # Remove existing pivots from this row.
         for k in [k for k in row if k in piv]:
             if k not in row:
                 continue
@@ -118,9 +140,11 @@ def gaussJordan(eqs):
             rhs[0] -= f * prhs[0]
             rhs[1] -= f * prhs[1]
         if not row:
+            # Redundant equation, or a contradiction if its right-hand side is non-zero.
             if rhs[0] != 0 or rhs[1] != 0:
                 raise ValueError("inconsistent system")
             continue
+        # New pivot: normalise, then clear this variable from the older pivot rows.
         p = min(row)
         f = row[p]
         row = {k: v / f for k, v in row.items()}
@@ -139,11 +163,11 @@ def gaussJordan(eqs):
 
 def calc2(path):
     coords = solve(path)
-    if 'X' in coords:
+    if 'X' in coords:                  # propagation already found X
         x, y = coords['X']
         return f"{x},{y}"
     piv = gaussJordan(linearSystem(path, coords))
-    if 'X' not in piv or len(piv['X'][0]) != 1:
+    if 'X' not in piv or len(piv['X'][0]) != 1:   # X must be uniquely determined
         return 'X undetermined'
     _, (rx, ry) = piv['X']
     if rx.denominator != 1 or ry.denominator != 1:
